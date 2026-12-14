@@ -1,0 +1,29 @@
+From 2530cf571402646003434aefc4e0afe9c8eb4a03 Mon Sep 17 00:00:00 2001
+From: santhoshg0007 <santhosh.govindharaji@tessolve.com>
+Date: Fri, 26 Dec 2025 16:51:38 +0530
+Subject: [PATCH] disbale mno-ldd flag
+
+Signed-off-by: santhoshg0007 <santhosh.govindharaji@tessolve.com>
+---
+ arch/riscv/Makefile | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/Makefile b/arch/riscv/Makefile
+index 0889f9f47a7c..e5dd2c98c524 100644
+--- a/arch/riscv/Makefile
++++ b/arch/riscv/Makefile
+@@ -30,7 +30,10 @@ ifeq ($(CONFIG_ARCH_RV64I),y)
+ 
+ # workaround for C906 ldd performance issue
+ ifeq ($(CONFIG_ARCH_CVITEK),y)
+-	KBUILD_CFLAGS += -mno-ldd
++  # Only supported by Xuantie/T-Head GCC
++  ifneq ($(findstring xuantie,$(shell $(CC) -v 2>&1)),)
++    KBUILD_CFLAGS += -mno-ldd
++  endif
+ endif
+ 
+ 	KBUILD_LDFLAGS += -melf64lriscv
+-- 
+2.43.0
+

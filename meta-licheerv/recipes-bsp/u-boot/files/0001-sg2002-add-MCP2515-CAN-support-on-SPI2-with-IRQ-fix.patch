@@ -1,0 +1,99 @@
+From ec3353108acf9535aeea3921f2ff5bbc793f258b Mon Sep 17 00:00:00 2001
+From: santhosh-suresh05 <santhosh.suresh@tessolve.com>
+Date: Fri, 27 Feb 2026 10:09:57 +0530
+Subject: [PATCH] sg2002: add MCP2515 CAN support on SPI2 with IRQ fix
+
+---
+ arch/riscv/dts/sg2002_licheervnano_sd.dts | 54 +++++++++++------------
+ arch/riscv/dts/soph_base_riscv.dtsi       |  1 +
+ 2 files changed, 26 insertions(+), 29 deletions(-)
+
+diff --git a/arch/riscv/dts/sg2002_licheervnano_sd.dts b/arch/riscv/dts/sg2002_licheervnano_sd.dts
+index 411a8158..725a8fe1 100644
+--- a/arch/riscv/dts/sg2002_licheervnano_sd.dts
++++ b/arch/riscv/dts/sg2002_licheervnano_sd.dts
+@@ -144,24 +144,24 @@
+ };
+ 
+ &spi2 {
+-	status = "okay";
++        status = "okay";
++        num-cs = <1>;
++        cs-gpios = <&porta 24 GPIO_ACTIVE_LOW>;
++        spidev@0 {
++                status = "disabled";
++        };
+ 
+-        // /delete-node/ spidev@0;
+-        st7789: st7789@0{
+-		compatible = "sitronix,st7789";
+-		reg = <0>;
+-		status = "disabled";
+-		spi-max-frequency = <80000000>;
+-		spi-cpol;
+-		spi-cpha;
+-		rotate = <0>;
+-		fps = <60>;
+-		rgb;
+-		buswidth = <8>;
+-		dc = <&porte 20 GPIO_ACTIVE_HIGH>;
+-		reset = <&porta 14 GPIO_ACTIVE_LOW>;
+-		debug = <0>;
+-	};
++        mcp2515@0 {
++                compatible = "microchip,mcp2515";
++                reg = <0>;
++                spi-max-frequency = <1000000>;
++                clocks = <&can0_osc>;
++        
++                interrupt-parent = <&porta>;
++                interrupts = <18 IRQ_TYPE_EDGE_FALLING>;
++        
++                status = "okay";
++                };     
+ };
+ 
+ &spi3 {
+@@ -188,19 +188,15 @@
+ / {
+         model = "LicheeRv Nano";
+ 
++        can0_osc: can0_osc {
++                compatible = "fixed-clock";
++                #clock-cells = <0>;
++                clock-frequency = <8000000>;
++                };
++
+ 	spi4: spi4@gpio {
+-		compatible = "spi-gpio";
+-		sck-gpio = <&porta 22 0>;
+-		miso-gpio = <&porta 23 0>;
+-		mosi-gpio = <&porta 25 0>;
+-		cs-gpio = <&porta 24 GPIO_ACTIVE_LOW>;
+-		num-chipselects = <1>;
+-		status = "okay";
+-
+-		spidev@0 {
+-			compatible = "spidev";
+-			reg = <0>;
+-		};
++		status = "disabled";
++
+ 	};
+ 
+ 	i2c5: i2c5@gpio {
+diff --git a/arch/riscv/dts/soph_base_riscv.dtsi b/arch/riscv/dts/soph_base_riscv.dtsi
+index abc07d4f..21581b23 100644
+--- a/arch/riscv/dts/soph_base_riscv.dtsi
++++ b/arch/riscv/dts/soph_base_riscv.dtsi
+@@ -205,6 +205,7 @@
+ 	gpio0: gpio@03020000 {
+ 		porta: gpio-controller@0 {
+ 			interrupt-controller;
++			#interrupt-cells = <2>;
+ 			interrupts = <60 IRQ_TYPE_LEVEL_HIGH>;
+ 			interrupt-parent = <&plic0>;
+ 		};
+-- 
+2.34.1
+

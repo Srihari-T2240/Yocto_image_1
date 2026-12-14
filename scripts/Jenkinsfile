@@ -1,0 +1,314 @@
+pipeline {
+
+    agent {
+        docker {
+            image 'yocto-builder:latest'
+            args '''
+                --cpus=8
+                --memory=24g
+                -u 1000:1000
+                -v /opt/yocto-cache/tmp:/tmp
+                -v /opt/yocto-cache/yocto-tmp:/tmp/yocto-tmp
+                -v /opt/yocto-cache/sstate-cache:/sstate-cache
+                -v /opt/yocto-cache/downloads:/downloads
+            '''
+        }
+    }
+
+    environment {
+        DL_DIR     = "/downloads"
+        SSTATE_DIR = "/sstate-cache"
+    }
+
+    options {
+        timestamps()
+
+        buildDiscarder(
+            logRotator(
+                numToKeepStr: '10',
+                artifactNumToKeepStr: '5'
+            )
+        )
+    }
+
+    stages {
+
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Configure Git') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'github-brinth-cred',
+                        usernameVariable: 'GIT_USER',
+                        passwordVariable: 'GIT_TOKEN'
+                    )
+                ]) {
+                    sh '''
+bash -e <<'EOF'
+
+echo "===== Configure Git HTTPS Authentication ====="
+
+git config --global --unset-all \
+    url."https://${GIT_USER}:${GIT_TOKEN}@github.com/".insteadof \
+    || true
+
+git config --global --unset-all \
+    url."https://${GIT_TOKEN}@github.com/".insteadof \
+    || true
+
+git config --global \
+    url."https://${GIT_TOKEN}@github.com/".insteadOf \
+    "https://github.com/"
+
+git config --global --get-regexp url || true
+
+EOF
+'''
+                }
+            }
+        }
+
+        stage('Repo Setup') {
+            steps {
+                sh '''
+bash -e <<'EOF'
+
+echo "===== Repo Setup ====="
+
+export TMPDIR=/tmp
+
+mkdir -p /tmp
+chmod 1777 /tmp
+
+chmod +x "$WORKSPACE/repo_setup.sh"
+
+source "$WORKSPACE/repo_setup.sh"
+
+EOF
+'''
+            }
+        }
+
+        stage('Build Yocto') {
+            steps {
+                sh '''
+bash -e <<'EOF'
+
+echo "===== Yocto Build ====="
+
+cd "$WORKSPACE"
+
+chmod +x setup.sh
+chmod +x build.sh
+
+mkdir -p "$DL_DIR"
+mkdir -p "$SSTATE_DIR"
+
+source ./setup.sh
+
+echo "YOCTO_BUILD_DIR=$YOCTO_BUILD_DIR"
+
+cd "$YOCTO_BUILD_DIR"
+
+mkdir -p conf
+
+sed -i '/^DL_DIR/d' conf/local.conf || true
+sed -i '/^SSTATE_DIR/d' conf/local.conf || true
+sed -i '/^TMPDIR/d' conf/local.conf || true
+
+cat >> conf/local.conf <<CONFIG_EOF
+
+DL_DIR = "/downloads"
+SSTATE_DIR = "/sstate-cache"
+
+CONFIG_EOF
+
+echo "===== local.conf ====="
+
+tail -20 conf/local.conf
+
+cd "$WORKSPACE"
+
+source ./build.sh
+
+echo
+echo "===== Capture DEPLOY_DIR_IMAGE ====="
+
+DEPLOY_DIR_IMAGE=$(bitbake -e core-image-minimal | \
+    grep '^DEPLOY_DIR_IMAGE=' | \
+    head -1 | \
+    cut -d'"' -f2)
+
+if [ -z "$DEPLOY_DIR_IMAGE" ]; then
+    echo "ERROR: Failed to determine DEPLOY_DIR_IMAGE"
+    exit 1
+fi
+
+echo "$DEPLOY_DIR_IMAGE" > "$WORKSPACE/.deploy_dir_image"
+
+echo "DEPLOY_DIR_IMAGE=$DEPLOY_DIR_IMAGE"
+
+if [ ! -d "$DEPLOY_DIR_IMAGE" ]; then
+    echo "ERROR: DEPLOY_DIR_IMAGE directory does not exist"
+    exit 1
+fi
+
+ls -lah "$DEPLOY_DIR_IMAGE"
+
+EOF
+'''
+            }
+        }
+
+        stage('Verify Artifacts') {
+            steps {
+                sh '''
+bash -e <<'EOF'
+
+echo "===== Verify Artifacts ====="
+
+if [ ! -f "$WORKSPACE/.deploy_dir_image" ]; then
+    echo "ERROR: .deploy_dir_image file not found"
+    exit 1
+fi
+
+DEPLOY_DIR_IMAGE=$(cat "$WORKSPACE/.deploy_dir_image")
+
+echo "DEPLOY_DIR_IMAGE=$DEPLOY_DIR_IMAGE"
+
+if [ ! -d "$DEPLOY_DIR_IMAGE" ]; then
+    echo "ERROR: Deploy directory not found"
+    exit 1
+fi
+
+ls -lah "$DEPLOY_DIR_IMAGE"
+
+for f in \
+    core-image-minimal.wic \
+    core-image-minimal.ext4 \
+    core-image-minimal.cpio.gz \
+    Image \
+    sg2002_licheervnano_sd.dtb \
+    u-boot.bin \
+    fip.bin \
+    opensbi-fw_dynamic-licheerv-nano.bin \
+    core-image-minimal.manifest \
+    modules-licheerv-nano.tgz \
+    core-image-minimal.testdata.json
+do
+    if [ -f "$DEPLOY_DIR_IMAGE/$f" ]; then
+        ls -lh "$DEPLOY_DIR_IMAGE/$f"
+    else
+        echo "WARNING: Missing $f"
+    fi
+done
+
+EOF
+'''
+            }
+        }
+
+        stage('Upload to Nexus') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'nexus-creds',
+                        usernameVariable: 'NEXUS_USER',
+                        passwordVariable: 'NEXUS_PASS'
+                    )
+                ]) {
+
+                    sh '''
+bash -e <<'EOF'
+
+echo "===== Upload Artifacts To Nexus ====="
+
+if [ ! -f "$WORKSPACE/.deploy_dir_image" ]; then
+    echo "ERROR: .deploy_dir_image file not found"
+    exit 1
+fi
+
+DEPLOY_DIR_IMAGE=$(cat "$WORKSPACE/.deploy_dir_image")
+
+if [ ! -d "$DEPLOY_DIR_IMAGE" ]; then
+    echo "ERROR: Deploy directory not found"
+    exit 1
+fi
+
+echo "Using DEPLOY_DIR_IMAGE=$DEPLOY_DIR_IMAGE"
+
+NEXUS_URL="http://172.17.32.231:8081/repository/Lichee_RV_Nano_PR_Builds"
+
+SAFE_BRANCH=$(echo "${BRANCH_NAME}" | sed 's|/|_|g')
+
+TARGET_PATH="licheerv-nano/core-image-minimal/${SAFE_BRANCH}/${BUILD_NUMBER}"
+
+echo "Target Path: ${TARGET_PATH}"
+
+for artifact in \
+    core-image-minimal.wic \
+    core-image-minimal.ext4 \
+    core-image-minimal.cpio.gz \
+    Image \
+    sg2002_licheervnano_sd.dtb \
+    u-boot.bin \
+    fip.bin \
+    opensbi-fw_dynamic-licheerv-nano.bin \
+    core-image-minimal.manifest \
+    modules-licheerv-nano.tgz \
+    core-image-minimal.testdata.json
+do
+
+    FILE="${DEPLOY_DIR_IMAGE}/${artifact}"
+
+    if [ ! -f "$FILE" ]; then
+        echo "WARNING: Missing artifact: $artifact"
+        continue
+    fi
+
+    echo "Uploading: $artifact"
+
+    curl -f \
+        -u "$NEXUS_USER:$NEXUS_PASS" \
+        --upload-file "$FILE" \
+        "$NEXUS_URL/$TARGET_PATH/$artifact"
+
+done
+
+echo
+echo "===== Nexus Upload Complete ====="
+
+EOF
+'''
+                }
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo "Yocto build completed successfully"
+        }
+
+        failure {
+            echo "Build failed. Check console logs"
+        }
+
+        always {
+            script {
+                if (env.WORKSPACE) {
+                    cleanWs(
+                        deleteDirs: true,
+                        disableDeferredWipeout: true
+                    )
+                }
+            }
+        }
+    }
+}

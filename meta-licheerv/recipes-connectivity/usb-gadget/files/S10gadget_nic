@@ -1,0 +1,149 @@
+#!/bin/sh
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+
+. /etc/profile
+
+gen_udhcpd_conf() {
+    interface=${1}
+    ipv4_prefix=${2}
+
+    cat <<EOF
+start ${ipv4_prefix}.100
+end ${ipv4_prefix}.200
+interface ${interface}
+pidfile /var/run/udhcpd.${interface}.pid
+lease_file /var/lib/misc/udhcpd.${interface}.leases
+option subnet 255.255.255.0
+option lease 864000
+EOF
+}
+
+hex2mac() {
+    seq 2 2 12 | while read i; do
+        echo -n ${1} | head -c $i | tail -c 2
+        [ "$i" != "12" ] && echo -n ":"
+    done | tr '[:upper:]' '[:lower:]'
+}
+
+generate_subnet() {
+    if [ -f /device_key_legacy ]; then
+        hash=$(sha512sum /device_key_legacy | awk '{print $1}')
+    else
+        hash=$(cat /proc/sys/kernel/random/uuid | tr -d '-')
+    fi
+
+    id2=$(printf "%d" 0x${hash:0:2})
+    id3=$(printf "%d" 0x${hash:2:2})
+
+    # Keep subnet in safe private range
+    [ "$id2" -ge 250 ] && id2=200
+    [ "$id3" -ge 250 ] && id3=201
+
+    echo "10.$id2.$id3"
+}
+
+start_dhcp() {
+    iface=$1
+    prefix=$2
+
+    mkdir -p /var/lib/misc
+    mkdir -p /var/run
+
+    gen_udhcpd_conf "$iface" "$prefix" > /etc/udhcpd.${iface}.conf
+
+    /sbin/ip addr flush dev $iface 2>/dev/null
+    /sbin/ip addr add ${prefix}.1/24 dev $iface
+
+    /usr/sbin/udhcpd /etc/udhcpd.${iface}.conf
+}
+
+start() {
+
+    [ ! -e /boot/usb.dev ] && return
+    [ ! -d /sys/kernel/config/usb_gadget ] && return
+    [ ! -d /sys/class/udc ] && return
+    [ -z "$(ls -A /sys/class/udc 2>/dev/null)" ] && return
+
+    iface=usb0
+
+    # ======================
+    # RNDIS
+    # ======================
+    if [ -e /boot/usb.rndis ]; then
+
+        if [ -e /boot/usb.rndis.mac ]; then
+            mac=$(cat /boot/usb.rndis.mac)
+        else
+            mac=$(hex2mac 48da356f$(generate_subnet | tr -d '.'))
+        fi
+
+        /sbin/ip link set $iface address $mac
+        /sbin/ip link set $iface up
+        echo "RNDIS MAC: $mac"
+
+        if [ ! -e /boot/rndis.nodhcpd ]; then
+            if [ -e /boot/rndis.ipv4_prefix ]; then
+                prefix=$(cat /boot/rndis.ipv4_prefix)
+            else
+                prefix=$(generate_subnet)
+            fi
+
+            start_dhcp $iface $prefix
+            echo "RNDIS DHCP OK ($prefix.1)"
+        fi
+
+        iface=usb1
+    fi
+
+    # ======================
+    # CDC NCM
+    # ======================
+    if [ -e /boot/usb.ncm ]; then
+
+        if [ -e /boot/usb.ncm.mac ]; then
+            mac=$(cat /boot/usb.ncm.mac)
+        else
+            mac=$(hex2mac 48da356e$(generate_subnet | tr -d '.'))
+        fi
+
+        /sbin/ip link set $iface address $mac
+        /sbin/ip link set $iface up
+        echo "NCM MAC: $mac"
+
+        if [ ! -e /boot/ncm.nodhcpd ]; then
+            if [ -e /boot/ncm.ipv4_prefix ]; then
+                prefix=$(cat /boot/ncm.ipv4_prefix)
+            else
+                prefix=$(generate_subnet)
+            fi
+
+            start_dhcp $iface $prefix
+            echo "CDC NCM DHCP OK ($prefix.1)"
+        fi
+    fi
+}
+
+stop() {
+
+    for iface in usb0 usb1; do
+        if [ -e /var/run/udhcpd.${iface}.pid ]; then
+            kill $(cat /var/run/udhcpd.${iface}.pid) 2>/dev/null
+            rm -f /var/run/udhcpd.${iface}.pid
+        fi
+
+        /sbin/ip addr flush dev $iface 2>/dev/null
+        /sbin/ip link set $iface down 2>/dev/null
+    done
+}
+
+restart() {
+    stop
+    start
+}
+
+case "$1" in
+    start) start ;;
+    stop) stop ;;
+    restart) restart ;;
+esac

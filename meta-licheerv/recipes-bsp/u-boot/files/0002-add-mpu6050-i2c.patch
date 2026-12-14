@@ -1,0 +1,16 @@
+diff --git a/arch/riscv/dts/sg2002_licheervnano_sd.dts b/arch/riscv/dts/sg2002_licheervnano_sd.dts
+index 411a8158..dc5372be 100644
+--- a/arch/riscv/dts/sg2002_licheervnano_sd.dts
++++ b/arch/riscv/dts/sg2002_licheervnano_sd.dts
+@@ -21,6 +21,11 @@
+         /delete-property/ sda-pinmux;
+         /delete-property/ scl-gpios;
+         /delete-property/ sda-gpios;
++
++         mpu6050@68 {
++                compatible = "invensense,mpu6050";
++                reg = <0x68>;
++         };
+ };
+ 
+ &sd {

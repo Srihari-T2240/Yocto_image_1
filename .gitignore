@@ -1,0 +1,20 @@
+# Yocto build
+build/
+tmp/
+sstate-cache/
+downloads/
+meta-riscv/
+meta-openembedded/
+meta-clang/
+openembedded-core/
+bitbake-cookerdaemon.log
+meta-licheerv/recipes-swupdate/swupdate/swupdate-version.txt
+logs/
+# Repo tool
+.repo/
+
+# Kernel build artifacts
+*.o
+*.ko
+vmlinux
+cscope.*

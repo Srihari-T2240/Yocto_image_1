@@ -1,0 +1,22 @@
+# ==============================================================================
+# Copyright (c) 2025 Tessolve Semiconductors Pvt Ltd.
+# All rights reserved.
+#
+# This software and its associated documentation are confidential and
+# proprietary information of Tessolve. Unauthorized reproduction, use,
+# distribution, or disclosure of this material, in whole or in part, is
+# strictly prohibited without prior written permission from Tessolve.
+#
+# File Name   : sdcard-final.wks
+# Description : partition recipe for LicheeRV Nano platform
+#
+# Authors:
+#   1.Sivakumar Kumarasamy <sivakumar.kumarsamy@tessolve.com>
+#   2.Hemappriya Venkatraju <hemappriya.venkatraju@tessolve.com>
+#
+# ==============================================================================
+
+part /boot --source bootimg-partition --fstype=vfat --mkfs-extraopts=-F32 --label boot --size=32M --active --align 4
+part / --source rootfs --fstype=ext4 --label rootfsA --size=256M --align 4
+#part / --source rootfs --fstype=ext4 --label rootfsB --size=3072M --align 4
+#part / --fstype=ext4 --label data --size=1024M --align 4

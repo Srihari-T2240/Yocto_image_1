@@ -1,0 +1,2 @@
+define KFEATURE_DESCRIPTION "Minimal boot-only kernel configuration"
+kconf non-hardware minimal-boot.cfg

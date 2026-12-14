@@ -1,0 +1,1 @@
+cmd_/home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/Module.symvers := sed 's/ko$$/o/' /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/modules.order | scripts/mod/modpost     -o /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/Module.symvers -e -i Module.symvers   -T -

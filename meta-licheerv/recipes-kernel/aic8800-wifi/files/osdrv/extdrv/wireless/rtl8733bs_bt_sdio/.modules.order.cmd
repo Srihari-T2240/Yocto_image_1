@@ -1,0 +1,1 @@
+cmd_/home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs_bt_sdio/modules.order := {   echo /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs_bt_sdio/btrtksdio.ko; :; } | awk '!x[$$0]++' - > /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs_bt_sdio/modules.order

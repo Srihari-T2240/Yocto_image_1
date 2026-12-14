@@ -1,0 +1,1 @@
+cmd_/home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs/modules.order := {   echo /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs/8733bs.ko; :; } | awk '!x[$$0]++' - > /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/rtl8733bs/modules.order

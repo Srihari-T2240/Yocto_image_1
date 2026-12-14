@@ -1,0 +1,37 @@
+#!/bin/sh
+
+(
+    SERVER_URL="http://172.17.32.231/swupdate.config"
+    TMP_FILE="/tmp/server_swupdate.config"
+    BOARD_FILE="/etc/swupdate.config"
+
+    check_update() {
+        IFACE=$(/sbin/ip route | awk '/default/ {print $5}')
+        if ! wget -q -O "$TMP_FILE" "$SERVER_URL"; then
+            echo "Download failed"
+            return
+        fi
+
+        SERVER_MD5=$(md5sum "$TMP_FILE" | awk '{print $1}')
+        BOARD_MD5=$(md5sum "$BOARD_FILE" | awk '{print $1}')
+
+        if [ "$SERVER_MD5" = "$BOARD_MD5" ]; then
+            echo ""
+            echo "Software Up To Date"
+            echo ""
+        else
+            echo ""
+            echo "New Version Available...Please run swupdate shortly!!!"
+            echo ""
+        fi
+    sleep 1
+    }
+    
+    check_update
+
+    while true
+    do
+        sleep 3600
+        check_update
+    done
+) &

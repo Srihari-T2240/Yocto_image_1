@@ -1,0 +1,89 @@
+version: "3.8"
+
+services:
+
+  # ---------------------------------------------------------------------
+  # Jenkins Controller
+  # ---------------------------------------------------------------------
+  jenkins:
+    build:
+      context: .
+      dockerfile: Dockerfile.jenkins
+
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        DOCKER_GID=$(stat -c '%g' /var/run/docker.sock)
+        groupadd -g $DOCKER_GID dockersock || true
+        usermod -aG $DOCKER_GID jenkins
+        exec /usr/local/bin/jenkins.sh
+
+    container_name: jenkins_controller
+    restart: always
+
+    # Expose Jenkins UI and agent port
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+
+    volumes:
+      # Persistent Jenkins data (jobs, credentials, configs)
+      - jenkins_home:/var/jenkins_home
+
+      # Share host Docker daemon with Jenkins
+      - /var/run/docker.sock:/var/run/docker.sock
+
+      # Docker CLI binary from host (optional but useful)
+      - /usr/bin/docker:/usr/bin/docker
+
+      # Yocto build cache (improves build performance significantly)
+      - /opt/yocto-cache/sstate-cache:/opt/yocto-cache/sstate-cache
+      - /opt/yocto-cache/downloads:/opt/yocto-cache/downloads
+
+    environment:
+      # Timezone configuration
+      - TZ=Asia/Kolkata
+
+      # Optional: used if you implement dynamic GID mapping in Dockerfile
+      - DOCKER_GID=${DOCKER_GID}
+
+    depends_on:
+      - artifactory
+
+
+  # ---------------------------------------------------------------------
+  # Artifactory OSS
+  # ---------------------------------------------------------------------
+  artifactory:
+    image: releases-docker.jfrog.io/jfrog/artifactory-oss:latest
+    container_name: artifactory-server
+    hostname: artifactory.local
+
+    restart: always
+
+    ports:
+      - "8081:8081"
+
+    volumes:
+      - /opt/artifactory/data:/var/opt/jfrog/artifactory
+      - /opt/artifactory/logs:/var/opt/jfrog/artifactory/logs
+      - /opt/artifactory/backup:/var/opt/jfrog/artifactory/backup
+
+    environment:
+      - TZ=Asia/Kolkata
+
+    # Important: ensures proper startup sequence
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+
+# -------------------------------------------------------------------------
+# Volumes
+# -------------------------------------------------------------------------
+volumes:
+  # Named volume for Jenkins persistence
+  jenkins_home:

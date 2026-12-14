@@ -1,0 +1,11 @@
+mmc dev 0
+mmc rescan
+
+if test -z "${rootdev}"; then
+    setenv rootdev /dev/mmcblk0p2
+fi
+
+setenv bootargs console=ttyS0,115200 earlycon=sbi root=${rootdev} rw rootwait
+
+load mmc 0:1 0x81800000 boot.sd
+bootm 0x81800000#config-sg2002_licheervnano_sd

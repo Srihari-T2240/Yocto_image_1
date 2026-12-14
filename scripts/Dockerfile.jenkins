@@ -1,0 +1,13 @@
+FROM jenkins/jenkins:lts
+
+USER root
+
+RUN apt-get update && \
+    apt-get install -y docker.io git ssh && \
+    apt-get clean
+
+RUN group_name=$(getent group 999 | cut -d: -f1) && \
+    usermod -aG $group_name jenkins
+
+USER jenkins
+

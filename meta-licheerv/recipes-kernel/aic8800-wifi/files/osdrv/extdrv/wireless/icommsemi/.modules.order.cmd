@@ -1,0 +1,1 @@
+cmd_/home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/icommsemi/modules.order := {  :; } | awk '!x[$$0]++' - > /home/sivakumar/Pictures/LicheeRV-Nano-Build/osdrv/extdrv/wireless/icommsemi/modules.order

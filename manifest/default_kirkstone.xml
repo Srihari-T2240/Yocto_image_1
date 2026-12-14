@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Remotes: Yocto Project official host and GitHub (OpenEmbedded) -->
+  <remote name="yocto" fetch="https://git.yoctoproject.org/" />
+  <remote name="oe" fetch="https://github.com/" />
+
+  <!-- Default branch/tag for all projects unless overridden -->
+  <default revision="kirkstone" remote="yocto" />
+
+  <!-- Yocto / OpenEmbedded core pieces -->
+  <project name="openembedded/openembedded-core" path="openembedded-core" remote="oe" revision="kirkstone" />
+  <project name="openembedded/meta-openembedded" path="meta-openembedded" remote="oe" revision="kirkstone" />
+  <project name="openembedded/bitbake" path="openembedded-core/bitbake" remote="oe" revision="2.8" />
+
+  <!-- Clang/LLVM layer (GitHub) -->
+  <project name="krpart / --source rootfs --fstype=ext4 --label rootfsB --size=3072M --align 4
+part / --fstype=ext4 --label data --size=1024M --align 4aj/meta-clang" path="meta-clang" remote="oe" revision="kirkstone" />
+
+  <!-- RISC-V BSP layer -->
+  <project name="riscv/meta-riscv" path="meta-riscv" remote="oe" revision="kirkstone" />
+
+</manifest>

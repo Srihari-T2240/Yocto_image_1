@@ -1,0 +1,36 @@
+#!/bin/sh
+
+LOG="[route]"
+WLAN_IF="wlan0"
+USB_IF="usb0"
+
+echo "$LOG configuring routes"
+
+# ---- WiFi primary route ----
+WIFI_GW=$(ip route | awk '/default/ && /wlan0/ {print $3}')
+
+if [ -n "$WIFI_GW" ]; then
+    ip route replace default via $WIFI_GW dev $WLAN_IF metric 10
+    echo "$LOG WiFi primary (metric 10)"
+fi
+
+# ---- USB fallback route ----
+if ip link show $USB_IF >/dev/null 2>&1; then
+
+    BOARD_IP=$(ip -4 addr show $USB_IF | awk '/inet / {print $2}' | cut -d/ -f1)
+
+    if [ -n "$BOARD_IP" ]; then
+
+        PREFIX=$(echo $BOARD_IP | awk -F. '{print $1"."$2"."$3}')
+        USB_GW="$PREFIX.100"
+
+        if ping -c1 -W1 $USB_GW >/dev/null 2>&1; then
+            ip route add default via $USB_GW dev $USB_IF metric 100 2>/dev/null
+            echo "$LOG USB fallback enabled (metric 100)"
+        else
+            echo "$LOG USB host not reachable"
+        fi
+
+    fi
+
+fi
